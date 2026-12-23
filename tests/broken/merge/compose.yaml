@@ -1,0 +1,5 @@
+# TEST ONLY. Replaces the merge step with a broken one that appends.
+services:
+  airflow-scheduler:
+    volumes:
+      - ./tests/broken/merge/merge.py:/opt/pipeline/lib/python3.11/site-packages/lakehouse/merge.py:ro
