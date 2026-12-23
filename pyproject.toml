@@ -1,0 +1,77 @@
+[project]
+name = "lakehouse-feature-pipeline"
+version = "0.1.0"
+description = "Raw retail sales to point-in-time-correct features: Airflow, Spark, Delta Lake, dbt, DuckDB."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.12.0",
+    "delta-spark==4.5.0",
+    "duckdb==2.0.1",
+    "numpy>=2.0",
+    "pyspark==4.3.0",
+    "python-calamine==0.11.0",
+    "pyyaml>=6.0",
+    "scikit-learn>=1.7",
+]
+
+[project.scripts]
+lakehouse = "lakehouse.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy==2.5.0",
+    "pip-audit==2.10.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lakehouse"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "C4", "SIM", "PTH", "RET", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lakehouse", "conftest", "faults", "leakage", "lineage", "test_contract"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S608"]
+# These build queries from fixed names in this repository and from batch ids checked by a strict pattern.
+"src/lakehouse/reconcile.py" = ["S608"]
+"src/lakehouse/spark_jobs.py" = ["S608"]
+"proof/**" = ["S608"]
+
+[tool.mypy]
+strict = true
+files = ["src", "proof"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "delta.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["proof"]
+addopts = "--strict-markers"
+markers = ["integration: needs Linux, Java and the Delta JARs; runs in GitHub Actions only"]
+
+[tool.coverage.run]
+source = ["src/lakehouse"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+# The UCI download is never committed.
+.source/
+*.xlsx
+*.duckdb
+spark-warehouse/
+target/
+logs/
+dbt_packages/
+dist/
+/out/
