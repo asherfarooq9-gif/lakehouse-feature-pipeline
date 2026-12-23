@@ -1,0 +1,32 @@
+# The data contract for one landing file. Spark and DuckDB both run the SQL generated from it,
+# so every expression must mean the same thing in both.
+version: 2
+columns:
+  - {name: source_row, required: true, about: Row number in the Excel sheet the line came from}
+  - {name: invoice, required: true, about: Six digits; a leading C marks a cancellation}
+  - {name: stock_code, required: true, about: Product code}
+  - {name: description, required: true, about: Product name; may be empty}
+  - {name: quantity, required: true, about: Whole number; negative only on cancellations}
+  - {name: invoice_date, required: true, about: YYYY-MM-DD HH:MM:SS in the shop's local time}
+  - {name: price, required: true, about: Price for one unit in pounds sterling}
+  - {name: customer_id, required: true, about: Five digits; empty for anonymous sales}
+  - {name: country, required: true, about: Country of the customer}
+  - {name: sales_channel, required: false, about: Added in version 2; older files do not have it}
+# A malformed row gets only the first reason, because its columns cannot be trusted. Other rows get all.
+rules:
+  - {reason: malformed_row, bad_when: "corrupt_record IS NOT NULL"}
+  - {reason: bad_source_row, bad_when: "try_cast(source_row AS INT) IS NULL"}
+  - {reason: missing_invoice, bad_when: "invoice IS NULL"}
+  - {reason: bad_invoice_number, bad_when: "regexp_extract(invoice, '^C?[0-9]{6}$', 0) = ''"}
+  - {reason: missing_stock_code, bad_when: "stock_code IS NULL"}
+  - {reason: test_row, bad_when: "stock_code LIKE 'TEST%'"}
+  - {reason: bad_quantity, bad_when: "quantity_int IS NULL OR quantity_int = 0"}
+  - {reason: negative_quantity_without_cancellation, bad_when: "quantity_int < 0 AND invoice NOT LIKE 'C%'"}
+  - {reason: positive_quantity_on_cancellation, bad_when: "quantity_int > 0 AND invoice LIKE 'C%'"}
+  - {reason: bad_invoice_date, bad_when: "invoice_ts IS NULL"}
+  - {reason: invoice_date_before_dataset, bad_when: "invoice_ts < TIMESTAMP '2009-12-01 00:00:00'"}
+  - {reason: invoice_date_after_arrival, bad_when: "invoice_ts > known_at"}
+  - {reason: bad_price, bad_when: "unit_price IS NULL"}
+  - {reason: negative_price, bad_when: "unit_price < 0"}
+  - {reason: bad_customer_id, bad_when: "regexp_extract(customer_id, '^[0-9]{5}$', 0) = ''"}
+  - {reason: missing_country, bad_when: "country IS NULL"}
