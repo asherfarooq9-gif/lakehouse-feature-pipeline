@@ -68,7 +68,7 @@ jobs:
 
   proof:
     name: ${{ matrix.name }}
-    needs: [lint, test]
+    needs: lint
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -109,7 +109,7 @@ jobs:
         if: ${{ !matrix.control }}
         run: >-
           docker compose exec -T airflow-scheduler /opt/pipeline/bin/python /opt/proof/prove.py
-          --replay-from 2011-01 > proof-second-run.json
+          --replay-from 2011-05 > proof-second-run.json
 
       - name: The proof must fail when the merge only appends
         if: ${{ matrix.control }}

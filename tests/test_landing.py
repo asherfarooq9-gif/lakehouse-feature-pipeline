@@ -4,6 +4,7 @@ import csv
 import datetime as dt
 import hashlib
 import json
+import zipfile
 
 import pytest
 
@@ -14,6 +15,7 @@ from lakehouse.landing import (
     download,
     fetch,
     land_rows,
+    land_source,
     list_batches,
     select,
     write_batch,
@@ -179,3 +181,52 @@ def test_a_download_is_retried_a_few_times_then_reported(monkeypatch):
     with pytest.raises(LandingError, match="after 3 attempts"):
         download()
     assert len(calls) == 3
+
+
+class FakeWorkbook:
+    sheet_names = ("Year 2009-2010", "Year 2010-2011")
+
+    def get_sheet_by_name(self, name: str) -> FakeWorkbook:
+        self.day = 1 if name == self.sheet_names[0] else 2
+        return self
+
+    def iter_rows(self) -> list[list[object]]:
+        return [["Invoice", "..."], excel_row(self.day)]
+
+
+@pytest.fixture
+def archive(tmp_path, monkeypatch):
+    path = tmp_path / "source.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("online_retail_II.xlsx", b"workbook")
+    monkeypatch.setattr("lakehouse.landing.CalamineWorkbook.from_filelike", lambda _: FakeWorkbook())
+    return path
+
+
+def test_each_sheet_becomes_its_own_batches_without_the_header(archive, tmp_path):
+    land_source(archive, tmp_path / "landing")
+    batches = list_batches(tmp_path / "landing")
+    assert [(b.batch_id, b.rows) for b in batches] == [("2009-12-s1", 1), ("2009-12-s2", 1)]
+
+
+def test_a_workbook_that_was_landed_completely_is_not_read_again(archive, tmp_path, monkeypatch):
+    land_source(archive, tmp_path / "landing")
+    monkeypatch.setattr(
+        "lakehouse.landing.CalamineWorkbook.from_filelike", lambda _: pytest.fail("read again")
+    )
+    land_source(archive, tmp_path / "landing")
+
+
+def test_a_landing_that_stopped_halfway_is_finished_by_the_next_run(archive, tmp_path, monkeypatch):
+    real = land_rows
+
+    def stop_at_sheet_two(landing, source, rows):
+        if source == "s2":
+            raise OSError("disk full")
+        real(landing, source, rows)
+
+    with monkeypatch.context() as patch, pytest.raises(OSError, match="disk full"):
+        patch.setattr("lakehouse.landing.land_rows", stop_at_sheet_two)
+        land_source(archive, tmp_path / "landing")
+    land_source(archive, tmp_path / "landing")
+    assert len(list_batches(tmp_path / "landing")) == 2

@@ -87,12 +87,18 @@ def land_source(archive: Path, landing: Path) -> None:
     """Split the workbook into batches. Sheet 1 and sheet 2 overlap in December 2010; both are kept."""
     if not archive.exists():
         raise LandingError(f"{archive} is missing; run `lakehouse fetch` first")
+    done = landing / "landed-source.sha256"  # written last, so it means every batch is there
+    version = _sha256(archive.read_bytes())
+    if done.exists() and done.read_text(encoding="utf-8") == version:
+        log.info("the workbook was landed before; nothing to do")
+        return
     with zipfile.ZipFile(archive) as bundle:
         workbook = CalamineWorkbook.from_filelike(io.BytesIO(bundle.read(bundle.namelist()[0])))
     for number, name in enumerate(workbook.sheet_names, start=1):
         rows = iter(workbook.get_sheet_by_name(name).iter_rows())
         next(rows)  # the header
         land_rows(landing, f"s{number}", rows)
+    done.write_text(version, encoding="utf-8")
 
 
 def land_rows(landing: Path, source: str, rows: Iterable[Sequence[object]]) -> None:

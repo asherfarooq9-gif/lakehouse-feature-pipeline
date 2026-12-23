@@ -13,6 +13,8 @@ The report goes to stdout, progress to stderr. The exit code is 1 if any check f
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import hashlib
 import json
 import subprocess
 import sys
@@ -26,6 +28,8 @@ import duckdb
 from faults import CHANNEL_SALES, LATE_SALES, Injection, inject, next_number
 from lakehouse.gold import build
 from lakehouse.lake import Lake, delta
+from lakehouse.landing import list_batches
+from lakehouse.reconcile import fingerprint
 from leakage import broken_project, leaks
 
 DAG = "lakehouse"
@@ -60,9 +64,11 @@ class Proof:
             if seconds > RUN_TIMEOUT_SECONDS:
                 raise ProofFailedError(f"DAG run {run_id} is still {state} after {seconds} seconds")
             time.sleep(3)
-        self.runs.append({"run": name, "conf": conf, "state": state, "seconds": seconds})
+        tasks = _task_states(run_id)
+        self.runs.append({"run": name, "conf": conf, "state": state, "seconds": seconds, "tasks": tasks})
         if state != "success":
-            raise ProofFailedError(f"DAG run {name} failed")
+            failed = [task for task, (task_state, _) in tasks.items() if task_state == "failed"]
+            raise ProofFailedError(f"DAG run {name} failed in {', '.join(failed)}")
 
     def query(self, sql: str) -> list[tuple[Any, ...]]:
         with duckdb.connect() as db:
@@ -72,16 +78,15 @@ class Proof:
 
     def snapshot(self) -> dict[str, Any]:
         """Row count and content hash of every table, plus the model report."""
-        from lakehouse.reconcile import fingerprint
-
         tables = self.lake.tables
+        model = json.dumps(self.result("model")).encode()
         with duckdb.connect() as db:
             db.execute(f"ATTACH '{self.lake.gold}' AS gold (READ_ONLY)")
             result = {name: fingerprint(db, relation) for name, relation in vars(tables).items()}
             return {
                 **result,
                 **{name: fingerprint(db, f"gold.{name}") for name in GOLD_TABLES},
-                "model": self.result("model"),
+                "model_report": {"sha256": hashlib.sha256(model).hexdigest()},
             }
 
     def result(self, name: str) -> Any:
@@ -93,20 +98,24 @@ class Proof:
 
 
 def prove(proof: Proof, broken: Path | None, replay_from: str) -> dict[str, Any]:
-    number = next_number(proof.lake.landing)
-    proof.run_dag("load")
+    lake = proof.lake
+    number = next_number(lake.landing)
+    if number == 1:  # on a lake from an earlier proof everything is loaded already
+        proof.run_dag("load")
     loaded = proof.snapshot()
-    evidence = {"reconciliation": proof.result("reconciliation"), "model": loaded["model"], "tables": loaded}
-    proof.check(
-        "the load is complete and every source row is accounted for", True, **evidence["reconciliation"]
-    )
+    evidence = {
+        "reconciliation": proof.result("reconciliation"),
+        "model": proof.result("model"),
+        "tables": loaded,
+    }
+    _check_totals(proof, evidence["reconciliation"])
 
     proof.run_dag("same-again")
     proof.check("running again changes no table", proof.snapshot() == loaded)
 
     early = _early_features(proof)
     silver_before = loaded["silver"]["rows"]
-    injection = inject(proof.lake.landing, number)
+    injection = inject(lake.landing, number)
     proof.run_dag("faults")
     _check_faults(proof, injection, silver_before)
     proof.check(
@@ -116,10 +125,22 @@ def prove(proof: Proof, broken: Path | None, replay_from: str) -> dict[str, Any]
     with_faults = proof.snapshot()
     proof.run_dag("replay", replay=True, first_month=replay_from)
     replayed = proof.snapshot()
-    changed = [name for name in with_faults if with_faults[name] != replayed[name]]
+    changed = [name for name, content in with_faults.items() if content != replayed[name]]
     proof.check("replaying loaded batches changes no table", not changed, changed=changed, first=replay_from)
     _check_leakage(proof, broken)
     return evidence
+
+
+def _check_totals(proof: Proof, totals: dict[str, Any]) -> None:
+    """Add up the numbers here as well, starting from the row counts in the landing manifests."""
+    delivered = sum(batch.rows for batch in list_batches(proof.lake.landing))
+    kept = totals["silver_rows"] + totals["quarantined_rows"] + totals["repeated_across_batches"]
+    proof.check(
+        "every delivered row is in silver, in quarantine, or a repeat of a row in silver",
+        delivered == totals["source_rows"] == kept,
+        delivered=delivered,
+        accounted_for=kept,
+    )
 
 
 def _early_features(proof: Proof) -> list[tuple[Any, ...]]:
@@ -202,10 +223,28 @@ def _airflow(*arguments: str) -> str:
     raise ProofFailedError(f"airflow {' '.join(arguments[:2])} keeps failing")
 
 
+def _airflow_json(*arguments: str) -> list[dict[str, str]]:
+    output = _airflow(*arguments, "--output", "json")
+    rows: list[dict[str, str]] = json.loads(output[output.index("[{") :])
+    return rows
+
+
 def _run_state(run_id: str) -> str:
-    output = _airflow("dags", "list-runs", DAG, "--output", "json")
-    runs = json.loads(output[output.index("[{") :])
-    return next(str(run["state"]) for run in runs if run["run_id"] == run_id)
+    runs = _airflow_json("dags", "list-runs", DAG)
+    return next(run["state"] for run in runs if run["run_id"] == run_id)
+
+
+def _task_states(run_id: str) -> dict[str, tuple[str, float]]:
+    """State and seconds of the last attempt of each task, in the order they ran."""
+    tasks = _airflow_json("tasks", "states-for-dag-run", DAG, run_id)
+    result = {}
+    for task in sorted(tasks, key=lambda task: task["start_date"] or "9"):
+        seconds = 0.0
+        if task["start_date"] and task["end_date"]:
+            start, end = (dt.datetime.fromisoformat(task[key]) for key in ("start_date", "end_date"))
+            seconds = round((end - start).total_seconds(), 1)
+        result[task["task_id"]] = (task["state"], seconds)
+    return result
 
 
 def main() -> int:
