@@ -1,0 +1,7 @@
+lakehouse:
+  target: gold
+  outputs:
+    gold:
+      type: duckdb
+      path: "{{ env_var('GOLD_DB') }}"
+      threads: 2

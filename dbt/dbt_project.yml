@@ -1,0 +1,21 @@
+name: lakehouse
+version: "1.0"
+profile: lakehouse
+flags:
+  send_anonymous_usage_stats: false
+vars:
+  # Every feature looks back this far. The first cutoff has 182 days of history, so all cutoffs see
+  # a full window and the features mean the same thing at each of them.
+  window_days: 180
+  label_days: 90
+  # Label periods never cross into the next split: 2011-03-01 + 90 days ends before 2011-06-01.
+  cutoffs:
+    - {cutoff: "2010-06-01", split: train}
+    - {cutoff: "2010-09-01", split: train}
+    - {cutoff: "2010-12-01", split: train}
+    - {cutoff: "2011-03-01", split: train}
+    - {cutoff: "2011-06-01", split: validation}
+    - {cutoff: "2011-09-01", split: test}
+models:
+  lakehouse:
+    +materialized: table

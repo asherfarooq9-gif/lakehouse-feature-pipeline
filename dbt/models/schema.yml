@@ -1,0 +1,47 @@
+sources:
+  - name: silver
+    description: Delta tables written by Spark.
+    tables:
+      - name: sales_lines
+        description: One valid sale or cancellation line; identical deliveries are stored once.
+        config:
+          external_location: "{{ env_var('SILVER_RELATION') }}"
+        columns:
+          - name: row_id
+            data_tests: [not_null, unique]
+          - name: known_at
+            data_tests: [not_null]
+
+models:
+  - name: customer_lines
+    description: Silver lines that belong to a known customer. Anonymous sales cannot be used per customer.
+    config: {materialized: view}
+  - name: cutoffs
+    description: The dates at which we pretend to stand, and the split each one belongs to.
+  - name: customer_features
+    description: >
+      One row per customer and cutoff, for customers who bought in the window before it. Uses only lines
+      that had happened and had arrived by the cutoff (macro visible_at_cutoff).
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: customer_id, data_type: varchar, data_tests: [not_null]}
+      - {name: cutoff, data_type: timestamp, data_tests: [not_null]}
+      - {name: split, data_type: varchar, data_tests: [not_null]}
+      - {name: recency_days, data_type: bigint, description: Days since the last order}
+      - {name: first_order_days, data_type: bigint, description: Days since the first order in the window}
+      - {name: orders_30d, data_type: bigint}
+      - {name: orders_90d, data_type: bigint}
+      - {name: orders_180d, data_type: bigint}
+      - {name: products_180d, data_type: bigint, description: Different products bought}
+      - {name: cancellations_180d, data_type: bigint}
+      - {name: net_revenue_180d, data_type: "decimal(18,4)", description: Sales minus cancellations}
+      - {name: latest_event_used, data_type: timestamp, description: For the leakage test; not a feature}
+      - {name: latest_arrival_used, data_type: timestamp, description: For the leakage test; not a feature}
+  - name: customer_labels
+    description: Whether each customer in customer_features bought again within 90 days after the cutoff.
+    columns:
+      - name: bought_again
+        data_tests: [not_null]
+  - name: training_set
+    description: Features joined to labels; the only table the model reads.
