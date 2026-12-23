@@ -83,7 +83,7 @@ def evaluate(splits: dict[str, Split], resamples: int = 1000) -> dict[str, Any]:
     result = _compare(test.y, predicted, _rule(chosen_baseline, test.x), float(known.y.mean()), resamples)
     return {
         "question": "does the customer buy again within 90 days after the cutoff?",
-        "customers": {name: len(splits[name].y) for name in SPLITS},
+        "rows": {name: len(splits[name].y) for name in SPLITS},
         "validation": {"roc_auc": _rounded({**model_scores, **baseline_scores})},
         "chosen_model": chosen_model,
         "chosen_baseline": chosen_baseline,
@@ -129,6 +129,7 @@ def _compare(y: Floats, model: Floats, rule: Floats, past_rate: float, resamples
         "share_who_bought_again": round(float(y.mean()), 4),
         "model": {
             **summary(model, scores[:, 0]),
+            "average_predicted_share": round(float(model.mean()), 4),
             "brier": round(float(brier_score_loss(y, model)), 4),
             "brier_if_everyone_gets_the_past_rate": round(float(np.mean((y - past_rate) ** 2)), 4),
         },
