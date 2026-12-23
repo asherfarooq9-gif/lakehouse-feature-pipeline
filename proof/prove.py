@@ -203,7 +203,7 @@ def _airflow(*arguments: str) -> str:
 
 
 def _run_state(run_id: str) -> str:
-    output = _airflow("dags", "list-runs", "--dag-id", DAG, "--output", "json")
+    output = _airflow("dags", "list-runs", DAG, "--output", "json")
     runs = json.loads(output[output.index("[{") :])
     return next(str(run["state"]) for run in runs if run["run_id"] == run_id)
 
@@ -222,7 +222,7 @@ def main() -> int:
     except ProofFailedError as error:
         proof.check(str(error), False)
     passed = all(check["passed"] for check in proof.checks)
-    doubled = proof.doubled()
+    doubled = proof.doubled() if proof.lake.silver.exists() else None
     print(
         json.dumps(
             {
