@@ -1,0 +1,12 @@
+.git
+.venv
+.source
+.env*
+out
+tests
+reports
+docs
+proof
+**/__pycache__
+**/target
+**/logs
