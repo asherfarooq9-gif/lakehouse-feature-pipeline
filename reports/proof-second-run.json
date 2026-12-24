@@ -1,0 +1,278 @@
+{
+  "passed": true,
+  "sales_stored_twice": 0,
+  "checks": [
+    {
+      "check": "every delivered row is in silver, in quarantine, or a repeat of a row in silver",
+      "passed": true,
+      "delivered": 1067958,
+      "accounted_for": 1067958
+    },
+    {
+      "check": "running again changes no table",
+      "passed": true
+    },
+    {
+      "check": "each damaged row is quarantined with the expected reason",
+      "passed": true,
+      "quarantined": 14,
+      "reasons": [
+        "bad_customer_id",
+        "bad_invoice_date",
+        "bad_invoice_number",
+        "bad_price",
+        "bad_quantity",
+        "invoice_date_after_arrival",
+        "invoice_date_before_dataset",
+        "malformed_row",
+        "missing_country",
+        "missing_invoice",
+        "missing_stock_code",
+        "negative_price",
+        "negative_quantity_without_cancellation",
+        "test_row"
+      ]
+    },
+    {
+      "check": "only new valid sales were added; repeated deliveries added none",
+      "passed": true,
+      "added": 73,
+      "expected": 73
+    },
+    {
+      "check": "February sales that arrived in May are used from the June cutoff, not in March",
+      "passed": true,
+      "late_customers_seen": {
+        "2011-06-01": 40
+      }
+    },
+    {
+      "check": "a new optional column reached silver",
+      "passed": true,
+      "rows": 20
+    },
+    {
+      "check": "late sales change no features at cutoffs before they arrived",
+      "passed": true
+    },
+    {
+      "check": "replaying loaded batches changes no table",
+      "passed": true,
+      "changed": [],
+      "first": "2011-05"
+    },
+    {
+      "check": "removing the future changes no feature",
+      "passed": true,
+      "changed": {},
+      "compared": 17839
+    }
+  ],
+  "runs": [
+    {
+      "run": "same-again",
+      "conf": {},
+      "state": "success",
+      "seconds": 88,
+      "tasks": {
+        "land": [
+          "success",
+          1.8
+        ],
+        "bronze": [
+          "success",
+          25.7
+        ],
+        "silver": [
+          "success",
+          24.3
+        ],
+        "reconcile": [
+          "success",
+          4.6
+        ],
+        "gold": [
+          "success",
+          5.9
+        ],
+        "train": [
+          "success",
+          5.3
+        ]
+      }
+    },
+    {
+      "run": "faults",
+      "conf": {},
+      "state": "success",
+      "seconds": 151,
+      "tasks": {
+        "land": [
+          "success",
+          1.6
+        ],
+        "bronze": [
+          "success",
+          42.9
+        ],
+        "silver": [
+          "success",
+          80.6
+        ],
+        "reconcile": [
+          "success",
+          5.4
+        ],
+        "gold": [
+          "success",
+          5.1
+        ],
+        "train": [
+          "success",
+          4.8
+        ]
+      }
+    },
+    {
+      "run": "replay",
+      "conf": {
+        "replay": true,
+        "first_month": "2011-05"
+      },
+      "state": "success",
+      "seconds": 174,
+      "tasks": {
+        "land": [
+          "success",
+          1.7
+        ],
+        "bronze": [
+          "success",
+          48.4
+        ],
+        "silver": [
+          "success",
+          97.1
+        ],
+        "reconcile": [
+          "success",
+          5.9
+        ],
+        "gold": [
+          "success",
+          5.2
+        ],
+        "train": [
+          "success",
+          4.8
+        ]
+      }
+    }
+  ],
+  "reconciliation": {
+    "batches": 30,
+    "source_rows": 1067958,
+    "silver_rows": 1041504,
+    "quarantined_rows": 3495,
+    "repeated_across_batches": 22959,
+    "quarantine_reasons": {
+      "negative_quantity_without_cancellation": 3458,
+      "test_row": 18,
+      "bad_invoice_number,negative_price": 5,
+      "bad_invoice_number": 2,
+      "bad_customer_id": 1,
+      "bad_invoice_date": 1,
+      "bad_price": 1,
+      "bad_quantity": 1,
+      "invoice_date_after_arrival": 1,
+      "invoice_date_before_dataset": 1,
+      "malformed_row": 1,
+      "missing_country": 1,
+      "missing_invoice": 1,
+      "missing_stock_code": 1,
+      "negative_price": 1,
+      "positive_quantity_on_cancellation": 1
+    }
+  },
+  "model": {
+    "question": "does the customer buy again within 90 days after the cutoff?",
+    "rows": {
+      "train": 12328,
+      "validation": 2699,
+      "test": 2772
+    },
+    "validation": {
+      "roc_auc": {
+        "logistic_regression": 0.7569,
+        "gradient_boosting": 0.7529,
+        "most_recent_order": 0.6653,
+        "most_orders": 0.7318
+      }
+    },
+    "chosen_model": "logistic_regression",
+    "chosen_baseline": "most_orders",
+    "test": {
+      "share_who_bought_again": 0.6071,
+      "model": {
+        "roc_auc": 0.7342,
+        "roc_auc_ci95": [
+          0.7161,
+          0.7528
+        ],
+        "average_precision": 0.8243,
+        "average_predicted_share": 0.4727,
+        "brier": 0.2184,
+        "brier_if_everyone_gets_the_past_rate": 0.2557
+      },
+      "baseline": {
+        "roc_auc": 0.7066,
+        "roc_auc_ci95": [
+          0.6892,
+          0.7241
+        ],
+        "average_precision": 0.7758
+      },
+      "difference": {
+        "roc_auc": 0.0276,
+        "roc_auc_ci95": [
+          0.0183,
+          0.0368
+        ]
+      }
+    },
+    "model_beats_baseline": true
+  },
+  "tables": {
+    "bronze": {
+      "rows": 1067958,
+      "hash": "825d1a518e22baca30037"
+    },
+    "silver": {
+      "rows": 1041504,
+      "hash": "7f298dc76fbfd230aa32a"
+    },
+    "quarantine": {
+      "rows": 3495,
+      "hash": "6ca35ebf9c836002059"
+    },
+    "batch_log": {
+      "rows": 30,
+      "hash": "dc8d28f7426adb6ce"
+    },
+    "customer_features": {
+      "rows": 17799,
+      "hash": "227111c2481ed9bf5768"
+    },
+    "customer_labels": {
+      "rows": 17799,
+      "hash": "22b7fa833afe109f18d8"
+    },
+    "training_set": {
+      "rows": 17799,
+      "hash": "22f5cecd41a432211e1e"
+    },
+    "model_report": {
+      "sha256": "0f82746cb69307155288b04a19132626f6246c3811599b0026181a91edbca57b"
+    }
+  }
+}

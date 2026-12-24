@@ -1,0 +1,313 @@
+{
+  "passed": true,
+  "sales_stored_twice": 0,
+  "checks": [
+    {
+      "check": "every delivered row is in silver, in quarantine, or a repeat of a row in silver",
+      "passed": true,
+      "delivered": 1067371,
+      "accounted_for": 1067371
+    },
+    {
+      "check": "running again changes no table",
+      "passed": true
+    },
+    {
+      "check": "each damaged row is quarantined with the expected reason",
+      "passed": true,
+      "quarantined": 14,
+      "reasons": [
+        "bad_customer_id",
+        "bad_invoice_date",
+        "bad_invoice_number",
+        "bad_price",
+        "bad_quantity",
+        "invoice_date_after_arrival",
+        "invoice_date_before_dataset",
+        "malformed_row",
+        "missing_country",
+        "missing_invoice",
+        "missing_stock_code",
+        "negative_price",
+        "negative_quantity_without_cancellation",
+        "test_row"
+      ]
+    },
+    {
+      "check": "only new valid sales were added; repeated deliveries added none",
+      "passed": true,
+      "added": 73,
+      "expected": 73
+    },
+    {
+      "check": "February sales that arrived in May are used from the June cutoff, not in March",
+      "passed": true,
+      "late_customers_seen": {
+        "2011-06-01": 40
+      }
+    },
+    {
+      "check": "a new optional column reached silver",
+      "passed": true,
+      "rows": 20
+    },
+    {
+      "check": "late sales change no features at cutoffs before they arrived",
+      "passed": true
+    },
+    {
+      "check": "replaying loaded batches changes no table",
+      "passed": true,
+      "changed": [],
+      "first": ""
+    },
+    {
+      "check": "removing the future changes no feature",
+      "passed": true,
+      "changed": {},
+      "compared": 17799
+    },
+    {
+      "check": "control: the same test fails with a broken arrival_guard",
+      "passed": true,
+      "changed": {
+        "2011-03-01": 40
+      }
+    },
+    {
+      "check": "control: the same test fails with a broken event_guard",
+      "passed": true,
+      "changed": {
+        "2011-03-01": 1762
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run": "load",
+      "conf": {},
+      "state": "success",
+      "seconds": 191,
+      "tasks": {
+        "land": [
+          "success",
+          26.4
+        ],
+        "bronze": [
+          "success",
+          47.5
+        ],
+        "silver": [
+          "success",
+          86.5
+        ],
+        "reconcile": [
+          "success",
+          5.2
+        ],
+        "gold": [
+          "success",
+          9.5
+        ],
+        "train": [
+          "success",
+          4.9
+        ]
+      }
+    },
+    {
+      "run": "same-again",
+      "conf": {},
+      "state": "success",
+      "seconds": 88,
+      "tasks": {
+        "land": [
+          "success",
+          1.7
+        ],
+        "bronze": [
+          "success",
+          25.8
+        ],
+        "silver": [
+          "success",
+          24.9
+        ],
+        "reconcile": [
+          "success",
+          4.5
+        ],
+        "gold": [
+          "success",
+          5.8
+        ],
+        "train": [
+          "success",
+          5.5
+        ]
+      }
+    },
+    {
+      "run": "faults",
+      "conf": {},
+      "state": "success",
+      "seconds": 150,
+      "tasks": {
+        "land": [
+          "success",
+          1.8
+        ],
+        "bronze": [
+          "success",
+          34.5
+        ],
+        "silver": [
+          "success",
+          83.1
+        ],
+        "reconcile": [
+          "success",
+          4.9
+        ],
+        "gold": [
+          "success",
+          6.2
+        ],
+        "train": [
+          "success",
+          4.8
+        ]
+      }
+    },
+    {
+      "run": "replay",
+      "conf": {
+        "replay": true,
+        "first_month": ""
+      },
+      "state": "success",
+      "seconds": 221,
+      "tasks": {
+        "land": [
+          "success",
+          1.7
+        ],
+        "bronze": [
+          "success",
+          61.5
+        ],
+        "silver": [
+          "success",
+          124.7
+        ],
+        "reconcile": [
+          "success",
+          4.4
+        ],
+        "gold": [
+          "success",
+          7.2
+        ],
+        "train": [
+          "success",
+          5.1
+        ]
+      }
+    }
+  ],
+  "reconciliation": {
+    "batches": 26,
+    "source_rows": 1067371,
+    "silver_rows": 1041431,
+    "quarantined_rows": 3481,
+    "repeated_across_batches": 22459,
+    "quarantine_reasons": {
+      "negative_quantity_without_cancellation": 3457,
+      "test_row": 17,
+      "bad_invoice_number,negative_price": 5,
+      "bad_invoice_number": 1,
+      "positive_quantity_on_cancellation": 1
+    }
+  },
+  "model": {
+    "question": "does the customer buy again within 90 days after the cutoff?",
+    "rows": {
+      "train": 12328,
+      "validation": 2659,
+      "test": 2772
+    },
+    "validation": {
+      "roc_auc": {
+        "logistic_regression": 0.7496,
+        "gradient_boosting": 0.7462,
+        "most_recent_order": 0.6588,
+        "most_orders": 0.7283
+      }
+    },
+    "chosen_model": "logistic_regression",
+    "chosen_baseline": "most_orders",
+    "test": {
+      "share_who_bought_again": 0.6071,
+      "model": {
+        "roc_auc": 0.734,
+        "roc_auc_ci95": [
+          0.7159,
+          0.7526
+        ],
+        "average_precision": 0.8241,
+        "average_predicted_share": 0.4731,
+        "brier": 0.2183,
+        "brier_if_everyone_gets_the_past_rate": 0.2554
+      },
+      "baseline": {
+        "roc_auc": 0.7066,
+        "roc_auc_ci95": [
+          0.6892,
+          0.7241
+        ],
+        "average_precision": 0.7758
+      },
+      "difference": {
+        "roc_auc": 0.0274,
+        "roc_auc_ci95": [
+          0.0181,
+          0.0365
+        ]
+      }
+    },
+    "model_beats_baseline": true
+  },
+  "tables": {
+    "bronze": {
+      "rows": 1067371,
+      "hash": "826289b0d2a97da466ae1"
+    },
+    "silver": {
+      "rows": 1041431,
+      "hash": "7f3202687695dc62875a8"
+    },
+    "quarantine": {
+      "rows": 3481,
+      "hash": "6c39e9a83ba5adb6328"
+    },
+    "batch_log": {
+      "rows": 26,
+      "hash": "c43264ce2ff0077c3"
+    },
+    "customer_features": {
+      "rows": 17759,
+      "hash": "225ba260f3d4689ffc4f"
+    },
+    "customer_labels": {
+      "rows": 17759,
+      "hash": "22a4fee2aa6e0f872c9d"
+    },
+    "training_set": {
+      "rows": 17759,
+      "hash": "22ded9d62e44762ba255"
+    },
+    "model_report": {
+      "sha256": "705236e4e6bd1feb509a85568aca764ea10ddb5f0ca1756494dfe0fde78d0275"
+    }
+  }
+}

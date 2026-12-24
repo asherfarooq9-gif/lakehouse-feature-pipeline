@@ -1,0 +1,118 @@
+{
+  "passed": false,
+  "sales_stored_twice": 500,
+  "checks": [
+    {
+      "check": "every delivered row is in silver, in quarantine, or a repeat of a row in silver",
+      "passed": true,
+      "delivered": 1067371,
+      "accounted_for": 1067371
+    },
+    {
+      "check": "running again changes no table",
+      "passed": true
+    },
+    {
+      "check": "DAG run faults failed in reconcile",
+      "passed": false
+    }
+  ],
+  "runs": [
+    {
+      "run": "load",
+      "conf": {},
+      "state": "success",
+      "seconds": 252,
+      "tasks": {
+        "land": [
+          "success",
+          31.5
+        ],
+        "bronze": [
+          "success",
+          59.1
+        ],
+        "silver": [
+          "success",
+          116.6
+        ],
+        "reconcile": [
+          "success",
+          6.2
+        ],
+        "gold": [
+          "success",
+          13.1
+        ],
+        "train": [
+          "success",
+          7.4
+        ]
+      }
+    },
+    {
+      "run": "same-again",
+      "conf": {},
+      "state": "success",
+      "seconds": 115,
+      "tasks": {
+        "land": [
+          "success",
+          2.4
+        ],
+        "bronze": [
+          "success",
+          34.2
+        ],
+        "silver": [
+          "success",
+          36.1
+        ],
+        "reconcile": [
+          "success",
+          5.6
+        ],
+        "gold": [
+          "success",
+          6.8
+        ],
+        "train": [
+          "success",
+          8.9
+        ]
+      }
+    },
+    {
+      "run": "faults",
+      "conf": {},
+      "state": "failed",
+      "seconds": 185,
+      "tasks": {
+        "land": [
+          "success",
+          2.5
+        ],
+        "bronze": [
+          "success",
+          49.4
+        ],
+        "silver": [
+          "success",
+          87.9
+        ],
+        "reconcile": [
+          "failed",
+          7.2
+        ],
+        "gold": [
+          "upstream_failed",
+          0.0
+        ],
+        "train": [
+          "upstream_failed",
+          0.0
+        ]
+      }
+    }
+  ]
+}
