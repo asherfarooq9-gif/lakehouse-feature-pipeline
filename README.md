@@ -6,6 +6,24 @@ This project turns two years of raw shop sales into checked tables and model-rea
 
 **The sales are real (UCI Online Retail II, a UK online shop, 2009 to 2011). The arrival dates of the files and all injected faults are synthetic.** The dataset is one fixed file, so I split it by month and assume each month arrived on the first day of the next one.
 
+## Status
+
+**What I ran:**
+
+- Lint, type check, unit tests, Spark and Delta tests, a dependency security check, and a scan for secrets.
+- The real Airflow DAG on all the data in GitHub Actions, run again, fed injected faults, and then broken on purpose.
+
+**What I did not run:**
+
+- No deployment and no cluster. Spark runs in local mode on one machine.
+- No schedule and no alerts for the DAG.
+- The model is evaluated, not served.
+
+**What still needs real data or real keys:**
+
+- Files that really arrive over time. The arrival dates and faults here are made up.
+- Newer sales data. The data here is from 2009 to 2011.
+
 ## Measured result
 
 CI starts the full stack, runs the real Airflow DAG on all the data, then tries to break it.
