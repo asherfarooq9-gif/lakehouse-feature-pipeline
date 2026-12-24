@@ -87,31 +87,31 @@
       "run": "load",
       "conf": {},
       "state": "success",
-      "seconds": 191,
+      "seconds": 227,
       "tasks": {
         "land": [
           "success",
-          26.4
+          29.2
         ],
         "bronze": [
           "success",
-          47.5
+          49.7
         ],
         "silver": [
           "success",
-          86.5
+          105.4
         ],
         "reconcile": [
           "success",
-          5.2
+          9.5
         ],
         "gold": [
           "success",
-          9.5
+          11.5
         ],
         "train": [
           "success",
-          4.9
+          5.9
         ]
       }
     },
@@ -119,55 +119,23 @@
       "run": "same-again",
       "conf": {},
       "state": "success",
-      "seconds": 88,
+      "seconds": 96,
       "tasks": {
         "land": [
           "success",
-          1.7
+          2.3
         ],
         "bronze": [
           "success",
-          25.8
+          33.2
         ],
         "silver": [
           "success",
-          24.9
+          29.1
         ],
         "reconcile": [
           "success",
-          4.5
-        ],
-        "gold": [
-          "success",
-          5.8
-        ],
-        "train": [
-          "success",
-          5.5
-        ]
-      }
-    },
-    {
-      "run": "faults",
-      "conf": {},
-      "state": "success",
-      "seconds": 150,
-      "tasks": {
-        "land": [
-          "success",
-          1.8
-        ],
-        "bronze": [
-          "success",
-          34.5
-        ],
-        "silver": [
-          "success",
-          83.1
-        ],
-        "reconcile": [
-          "success",
-          4.9
+          11.6
         ],
         "gold": [
           "success",
@@ -175,7 +143,39 @@
         ],
         "train": [
           "success",
-          4.8
+          5.7
+        ]
+      }
+    },
+    {
+      "run": "faults",
+      "conf": {},
+      "state": "success",
+      "seconds": 187,
+      "tasks": {
+        "land": [
+          "success",
+          2.1
+        ],
+        "bronze": [
+          "success",
+          41.1
+        ],
+        "silver": [
+          "success",
+          102.4
+        ],
+        "reconcile": [
+          "success",
+          9.5
+        ],
+        "gold": [
+          "success",
+          7.8
+        ],
+        "train": [
+          "success",
+          5.5
         ]
       }
     },
@@ -186,31 +186,31 @@
         "first_month": ""
       },
       "state": "success",
-      "seconds": 221,
+      "seconds": 263,
       "tasks": {
         "land": [
           "success",
-          1.7
+          1.9
         ],
         "bronze": [
           "success",
-          61.5
+          75.2
         ],
         "silver": [
           "success",
-          124.7
+          151.1
         ],
         "reconcile": [
           "success",
-          4.4
+          11.6
         ],
         "gold": [
           "success",
-          7.2
+          6.8
         ],
         "train": [
           "success",
-          5.1
+          5.8
         ]
       }
     }
@@ -274,8 +274,7 @@
           0.0365
         ]
       }
-    },
-    "model_beats_baseline": true
+    }
   },
   "tables": {
     "bronze": {
@@ -307,7 +306,7 @@
       "hash": "22ded9d62e44762ba255"
     },
     "model_report": {
-      "sha256": "705236e4e6bd1feb509a85568aca764ea10ddb5f0ca1756494dfe0fde78d0275"
+      "sha256": "af41eb0fbb55fae75e7691a654fb4484382e4856c71d3a8ecb4ee6cf2a50b625"
     }
   }
 }

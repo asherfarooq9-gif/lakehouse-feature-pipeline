@@ -22,31 +22,31 @@
       "run": "load",
       "conf": {},
       "state": "success",
-      "seconds": 252,
+      "seconds": 159,
       "tasks": {
         "land": [
           "success",
-          31.5
+          20.7
         ],
         "bronze": [
           "success",
-          59.1
+          34.6
         ],
         "silver": [
           "success",
-          116.6
+          73.2
         ],
         "reconcile": [
           "success",
-          6.2
+          6.7
         ],
         "gold": [
           "success",
-          13.1
+          8.1
         ],
         "train": [
           "success",
-          7.4
+          4.5
         ]
       }
     },
@@ -54,31 +54,31 @@
       "run": "same-again",
       "conf": {},
       "state": "success",
-      "seconds": 115,
+      "seconds": 82,
       "tasks": {
         "land": [
           "success",
-          2.4
+          1.5
         ],
         "bronze": [
           "success",
-          34.2
+          22.8
         ],
         "silver": [
           "success",
-          36.1
+          22.1
         ],
         "reconcile": [
           "success",
-          5.6
+          6.9
         ],
         "gold": [
           "success",
-          6.8
+          4.9
         ],
         "train": [
           "success",
-          8.9
+          5.2
         ]
       }
     },
@@ -86,23 +86,23 @@
       "run": "faults",
       "conf": {},
       "state": "failed",
-      "seconds": 185,
+      "seconds": 123,
       "tasks": {
         "land": [
           "success",
-          2.5
+          1.5
         ],
         "bronze": [
           "success",
-          49.4
+          31.4
         ],
         "silver": [
           "success",
-          87.9
+          59.4
         ],
         "reconcile": [
           "failed",
-          7.2
+          6.7
         ],
         "gold": [
           "upstream_failed",

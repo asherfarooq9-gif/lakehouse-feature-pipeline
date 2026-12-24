@@ -73,31 +73,31 @@
       "run": "same-again",
       "conf": {},
       "state": "success",
-      "seconds": 88,
+      "seconds": 114,
       "tasks": {
         "land": [
           "success",
-          1.8
+          2.6
         ],
         "bronze": [
           "success",
-          25.7
+          31.9
         ],
         "silver": [
           "success",
-          24.3
+          30.3
         ],
         "reconcile": [
           "success",
-          4.6
+          11.6
         ],
         "gold": [
           "success",
-          5.9
+          6.4
         ],
         "train": [
           "success",
-          5.3
+          7.2
         ]
       }
     },
@@ -105,31 +105,31 @@
       "run": "faults",
       "conf": {},
       "state": "success",
-      "seconds": 151,
+      "seconds": 206,
       "tasks": {
         "land": [
           "success",
-          1.6
+          2.0
         ],
         "bronze": [
           "success",
-          42.9
+          54.2
         ],
         "silver": [
           "success",
-          80.6
+          102.4
         ],
         "reconcile": [
           "success",
-          5.4
+          10.7
         ],
         "gold": [
           "success",
-          5.1
+          6.5
         ],
         "train": [
           "success",
-          4.8
+          7.4
         ]
       }
     },
@@ -140,31 +140,31 @@
         "first_month": "2011-05"
       },
       "state": "success",
-      "seconds": 174,
+      "seconds": 237,
       "tasks": {
         "land": [
           "success",
-          1.7
+          2.1
         ],
         "bronze": [
           "success",
-          48.4
+          63.6
         ],
         "silver": [
           "success",
-          97.1
+          134.2
         ],
         "reconcile": [
           "success",
-          5.9
+          9.7
         ],
         "gold": [
           "success",
-          5.2
+          8.7
         ],
         "train": [
           "success",
-          4.8
+          6.4
         ]
       }
     }
@@ -239,8 +239,7 @@
           0.0368
         ]
       }
-    },
-    "model_beats_baseline": true
+    }
   },
   "tables": {
     "bronze": {
@@ -272,7 +271,7 @@
       "hash": "22f5cecd41a432211e1e"
     },
     "model_report": {
-      "sha256": "0f82746cb69307155288b04a19132626f6246c3811599b0026181a91edbca57b"
+      "sha256": "4f2e2517303e65b4ed9583b3b228fb2074bd40432acebe7f481330ac7e9939ac"
     }
   }
 }
