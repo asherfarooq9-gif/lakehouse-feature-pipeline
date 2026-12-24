@@ -10,9 +10,9 @@ x-airflow: &airflow
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: admin:admin
-    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-dev-only-not-a-secret-change-me-0123456789abcdef0123456789abcdef}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?create it with deploy/create_secrets.py}
     AIRFLOW__API_AUTH__JWT_ISSUER: lakehouse
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:-dev-only}@postgres/airflow
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:?create it with deploy/create_secrets.py}@postgres/airflow
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
   volumes:
     - lake:/data
@@ -20,6 +20,7 @@ x-airflow: &airflow
     - ./.source:/source:ro
     - ./proof:/opt/proof:ro
   security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
   depends_on: &ready
     postgres: {condition: service_healthy}
     airflow-init: {condition: service_completed_successfully}
@@ -27,9 +28,11 @@ x-airflow: &airflow
 services:
   postgres:
     image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    user: postgres  # the image starts as root otherwise, and needs capabilities to switch user
+    cap_drop: [ALL]
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-only}
-      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:-dev-only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?create it with deploy/create_secrets.py}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?create it with deploy/create_secrets.py}
     volumes:
       - postgres:/var/lib/postgresql/data
       - ./deploy/airflow-role.sh:/docker-entrypoint-initdb.d/airflow-role.sh:ro

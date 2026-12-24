@@ -71,6 +71,8 @@ jobs:
     needs: lint
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      COMPOSE_FILE: compose.yaml${{ matrix.control && ':tests/broken/merge/compose.yaml' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,19 +91,31 @@ jobs:
           restore-keys: uci-502-
       - name: Download the dataset from UCI, or check the cached copy
         run: uv run --locked lakehouse fetch
+      - name: Random secrets for this run
+        run: |
+          for name in AIRFLOW_JWT_SECRET AIRFLOW_DB_PASSWORD POSTGRES_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - name: Build the image
         run: docker compose build --quiet airflow-scheduler
+      - name: Start the stack
+        run: docker compose up --detach --no-build --wait --wait-timeout 240 airflow-scheduler airflow-dag-processor
       - name: Neither the containers nor the database role are privileged
         run: |
-          test "$(docker run --rm --entrypoint id lakehouse-feature-pipeline:local -u)" = 50000
-          docker compose up --detach --wait --wait-timeout 60 postgres
+          test "$(docker compose ps --services | wc -l)" = 4
+          for service in $(docker compose ps --services); do
+            echo "$service"
+            docker compose exec -T "$service" sh -c '
+              test "$(id -u)" != 0 && test "$(awk "/^CapBnd/ {print \$2}" /proc/1/status)" = 0000000000000000'
+          done
           test "$(docker compose exec -T postgres psql -U postgres -tAc \
             "select rolsuper or rolcreatedb or rolcreaterole from pg_roles where rolname = 'airflow'")" = f
 
       - name: Load, rerun, inject faults, replay, and check for leakage
         if: ${{ !matrix.control }}
         run: |
-          docker compose up --detach --no-build --wait --wait-timeout 240 airflow-scheduler airflow-dag-processor
           docker compose cp tests/broken airflow-scheduler:/tmp/broken
           docker compose exec -T airflow-scheduler /opt/pipeline/bin/python /opt/proof/prove.py \
             --broken-guards /tmp/broken > proof.json
@@ -113,9 +127,7 @@ jobs:
 
       - name: The proof must fail when the merge only appends
         if: ${{ matrix.control }}
-        env: {COMPOSE_FILE: "compose.yaml:tests/broken/merge/compose.yaml"}
         run: |
-          docker compose up --detach --no-build --wait --wait-timeout 240 airflow-scheduler airflow-dag-processor
           if docker compose exec -T airflow-scheduler /opt/pipeline/bin/python /opt/proof/prove.py \
             > proof-broken-merge.json
           then echo "::error::the proof passed with a broken merge"; exit 1; fi
