@@ -19,7 +19,7 @@ CI starts the full stack, runs the real Airflow DAG on all the data, then tries 
 | Repeats: December 2010 is in both sheets of the workbook | 22,459 |
 | Rejected into quarantine, each with a reason | 3,481 |
 
-Spark writes these tables. DuckDB then applies the same rules to the raw rows again and compares row by row, so a row lost or doubled by the Spark jobs is found.
+Spark writes these tables. DuckDB then applies the same rules to the bronze rows again and compares every stored value in silver and quarantine, so a row that Spark lost, doubled or changed after bronze is found.
 
 **Running again and injecting faults**
 
@@ -43,14 +43,19 @@ Spark writes these tables. DuckDB then applies the same rules to the raw rows ag
 | Features may use the 30 days after the cutoff | 1,762 changed rows at the March 2011 cutoff |
 | Features ignore when a sale was reported | 40 changed rows at the same cutoff |
 
-CI then runs the proof again on the same tables, with new faults, to show that a rerun works. This second pass skips the first load, because everything is loaded, and loads only the files from May 2011 on again.
+CI then runs the proof again on the same tables, with new faults, to show that a rerun works. This second pass skips the first load, because everything is loaded, and loads only the files from May 2011 on again. It also runs without the two broken feature rules. Its model numbers come from tables that already hold the faults of the first pass, so use the ones in `proof.json`.
 
-The raw reports are [`proof.json`](reports/proof.json), [`proof-second-run.json`](reports/proof-second-run.json) and [`proof-broken-merge.json`](reports/proof-broken-merge.json), all written by [this CI run](https://github.com/asherfarooq9-gif/lakehouse-feature-pipeline/actions/runs/51470854329). The main one comes from:
+The raw reports are [`proof.json`](reports/proof.json), [`proof-second-run.json`](reports/proof-second-run.json) and [`proof-broken-merge.json`](reports/proof-broken-merge.json), all written by [this CI run](https://github.com/asherfarooq9-gif/lakehouse-feature-pipeline/actions/runs/51481665521). The main one comes from:
 
 ```bash
 docker compose cp tests/broken airflow-scheduler:/tmp/broken
 docker compose exec -T airflow-scheduler /opt/pipeline/bin/python /opt/proof/prove.py --broken-guards /tmp/broken > proof.json
 ```
+
+Two limits of the leakage checks:
+
+- The test inside the DAG reads the newest sale date and arrival date that the features used. Those two columns come from the same filter that the test checks, so a feature that went around the filter would pass. The independent test, which removes the future and rebuilds, runs only in this proof.
+- In the real data the arrival rule never changes anything. Files arrive on the first of a month and every cutoff is also the first of a month, so each sale from before a cutoff has already arrived. Only the 40 injected late sales test that rule.
 
 ## The model that uses the features
 
@@ -96,6 +101,7 @@ You need Docker with about 8 GB of memory, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv run lakehouse fetch         # downloads 45 MB from archive.ics.uci.edu and checks its sha256
+uv run python deploy/create_secrets.py   # writes random passwords to .env, which git ignores
 docker compose up -d --build --wait airflow-scheduler airflow-dag-processor
 docker compose exec airflow-scheduler airflow dags trigger lakehouse
 ```
@@ -121,6 +127,7 @@ uv run pytest -m integration               # Spark and Delta; needs Linux and Ja
 | A file does not match its manifest, or changes after loading | The run stops |
 | A job dies halfway | The next run loads the same files again. The batch log is written last |
 | The tables do not add up | `reconcile` fails, so gold and the model are not updated |
+| A dbt build or test fails | The DAG stops. The previous gold file stays as it was, because dbt builds a new file that replaces it only at the end |
 | A feature uses a future sale | A dbt test fails, and so does the DAG |
 | A label period is not over yet | A dbt test fails, because "did not buy" would be a guess |
 
@@ -141,14 +148,16 @@ uv run pytest -m integration               # Spark and Delta; needs Linux and Ja
 
 - Never deployed. It has run only in GitHub Actions, on one machine, with Spark in local mode. It says nothing about speed on a cluster.
 - The faults are synthetic and few. They show that each protection works, not how often such faults happen.
-- Both engines run the same rules, so the comparison cannot find a wrong rule. Unit tests cover the rules.
+- Files are checked with a hash before Spark reads them, but bronze itself is compared with them only by row count.
+- Both engines run the same rules and the same list of silver columns, so the comparison cannot find a mistake in those. Unit tests cover the rules.
 - If a rule changes, rows already in silver are not removed. `reconcile` then fails, and silver must be rebuilt from bronze into a new folder.
 - A delivered file can never be corrected. A sale can only be added or cancelled, as in the source.
 - Gold is rebuilt completely on every run. Only bronze and silver are incremental.
 - The 90-day labels use every sale known today, including late ones.
-- A full CI run takes about 25 minutes. Most of it is Spark on a small shared machine: loading all 26 files took 191 seconds, and a run with nothing new still took 88.
+- A full CI run takes 25 to 30 minutes. Most of it is Spark on a small shared machine: loading all 26 files took 227 seconds, and a run with nothing new still took 96.
+- Gold is replaced before the model is trained. If training fails, the old model report stays next to the new gold.
 - The DAG has no schedule and no alerts. A failed run is visible only in Airflow.
-- Airflow uses its simple built-in login, which is meant for development. The passwords in `compose.yaml` are fake.
+- Airflow uses its simple built-in login, which is meant for development.
 - `pip-audit` checks this project's packages, not those inside the Airflow image.
 - There is no service in this project, so there are no health endpoints or metrics of its own. The model is evaluated, not served.
 

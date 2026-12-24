@@ -11,9 +11,10 @@ features and labels. If a rule in silver was wrong, bronze still has the origina
 
 **3. What happens if a job runs twice or dies halfway?**
 Bronze and quarantine replace whole batches, and silver uses `MERGE` on a row id, so writing twice leaves one
-copy. The batch log is written last, so a batch that died halfway is loaded again. See
-[`spark_jobs.py`](../src/lakehouse/spark_jobs.py) and the crash test in
-[`test_spark.py`](../tests/test_spark.py).
+copy. The batch log is written last, so a batch that died halfway is loaded again. Gold is built in a new
+file that replaces the old one only when every test passed. See
+[`spark_jobs.py`](../src/lakehouse/spark_jobs.py), [`gold.py`](../src/lakehouse/gold.py) and the two crash
+tests in [`test_spark.py`](../tests/test_spark.py).
 
 **4. The source has no line id. How do you know two lines are the same sale?**
 The id is a hash of invoice, product, time, quantity, price and customer, plus a counter for identical lines
@@ -29,16 +30,18 @@ cutoff only if the sale had happened **and** the file had arrived. That rule is 
 **6. How do you know the leakage test works?**
 It deletes everything after a cutoff from the input, rebuilds the features and compares them
 ([`leakage.py`](../proof/leakage.py)). CI also runs it with the guard broken in two ways, and it must then
-report changed rows.
+report changed rows. This test runs only in CI. The quick test inside the DAG relies on dates that come from
+the same filter it checks, so it is weaker.
 
 **7. Why check Spark's work with DuckDB?**
 A test that uses the same engine can repeat the same mistake. The rules are plain SQL that both engines run, so
-[`reconcile.py`](../src/lakehouse/reconcile.py) recomputes the answer from bronze and compares row by row. A
-mistake in the rules themselves would be made by both, so the rules have their own unit tests.
+[`reconcile.py`](../src/lakehouse/reconcile.py) recomputes the answer from bronze and compares every stored
+value. A mistake in the rules themselves would be made by both, so the rules have their own unit tests.
 
 **8. How does late data work?**
 Each batch has an arrival time. A February sale that arrives in May is added to silver, but the March features
-do not change, because in March nobody knew about it. It appears from the June cutoff on.
+do not change, because in March nobody knew about it. It appears from the June cutoff on. The real files never
+arrive late at a cutoff, so I test this with injected sales.
 
 **9. Is the model good?**
 It ranks customers a little better than counting their orders, and the interval around the difference is in the
