@@ -69,7 +69,7 @@ def features(gold: Path, customer: str, cutoff: str) -> dict | None:
 def test_features_match_a_hand_worked_example(gold):
     row = features(gold, "10001", "2011-03-01")
     assert row["recency_days"] == 9
-    assert row["first_order_days"] == 50
+    assert row["days_since_first_order_180d"] == 50
     assert (row["orders_30d"], row["orders_90d"], row["orders_180d"]) == (1, 2, 2)
     assert (row["products_180d"], row["cancellations_180d"]) == (2, 1)
     assert str(row["net_revenue_180d"]) == "25.5000"
@@ -100,7 +100,22 @@ def test_the_leakage_checks_catch_a_broken_guard(silver, tmp_path, name, changed
     broken = tmp_path / "broken.duckdb"
     with pytest.raises(GoldError, match="features_never_use_the_future"):
         build(project, silver, broken)
+    build(project, silver, broken, command="run")  # the same tables without the test that refuses them
     assert leaks(project, silver, broken, tmp_path, only=["2011-03-01"]) == {"2011-03-01": changed}
+
+
+def test_a_failed_build_leaves_the_previous_gold_unchanged(silver, tmp_path):
+    gold = tmp_path / "gold.duckdb"
+    build(DBT, silver, gold)
+    before = gold.read_bytes()
+    early = f"(select * from {silver} where invoice_ts < timestamp '2011-11-01')"
+    with pytest.raises(GoldError):
+        build(DBT, early, gold)
+    assert gold.read_bytes() == before
+    build(DBT, silver, gold)  # what the failed build left behind does not get in the way
+    with duckdb.connect() as db:
+        db.execute(f"ATTACH '{gold.as_posix()}' AS gold (READ_ONLY)")
+        assert db.execute("SELECT count(*) FROM gold.training_set").fetchone()[0] > 0
 
 
 def test_an_unfinished_label_period_stops_the_build(silver, tmp_path):

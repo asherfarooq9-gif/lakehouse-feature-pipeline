@@ -32,14 +32,13 @@ def make_gold(path, *, signal=True, flip_test_labels=False, rows=400):
 def test_the_model_beats_the_best_single_feature_when_two_features_matter(tmp_path):
     report = evaluate(load(make_gold(tmp_path / "g.duckdb")), resamples=200)
     assert report["test"]["difference"]["roc_auc_ci95"][0] > 0
-    assert report["model_beats_baseline"] is True
     assert report["rows"] == {"train": 400, "validation": 400, "test": 400}
     assert 0 < report["test"]["model"]["average_predicted_share"] < 1
 
 
 def test_noise_is_not_reported_as_an_improvement(tmp_path):
     report = evaluate(load(make_gold(tmp_path / "g.duckdb", signal=False)), resamples=200)
-    assert report["model_beats_baseline"] is False
+    assert report["test"]["difference"]["roc_auc_ci95"][0] <= 0
     low, high = report["test"]["model"]["roc_auc_ci95"]
     assert low < 0.5 < high
 

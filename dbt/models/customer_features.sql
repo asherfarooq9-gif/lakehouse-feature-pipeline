@@ -16,7 +16,7 @@ select
     cutoff,
     split,
     date_diff('day', max(invoice_ts) filter (not is_cancellation), cutoff) as recency_days,
-    date_diff('day', min(invoice_ts) filter (not is_cancellation), cutoff) as first_order_days,
+    date_diff('day', min(invoice_ts) filter (not is_cancellation), cutoff) as days_since_first_order_180d,
     count(distinct invoice_no) filter (
         not is_cancellation and invoice_ts >= cutoff - interval 30 day
     ) as orders_30d,

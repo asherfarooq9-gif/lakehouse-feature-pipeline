@@ -29,7 +29,9 @@ models:
       - {name: cutoff, data_type: timestamp, data_tests: [not_null]}
       - {name: split, data_type: varchar, data_tests: [not_null]}
       - {name: recency_days, data_type: bigint, description: Days since the last order}
-      - {name: first_order_days, data_type: bigint, description: Days since the first order in the window}
+      - name: days_since_first_order_180d
+        data_type: bigint
+        description: Days since the first order inside the 180-day window, not since the first order ever
       - {name: orders_30d, data_type: bigint}
       - {name: orders_90d, data_type: bigint}
       - {name: orders_180d, data_type: bigint}

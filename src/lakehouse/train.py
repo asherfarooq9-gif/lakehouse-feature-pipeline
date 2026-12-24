@@ -23,7 +23,7 @@ Floats = NDArray[np.float64]
 
 FEATURES = (
     "recency_days",
-    "first_order_days",
+    "days_since_first_order_180d",
     "orders_30d",
     "orders_90d",
     "orders_180d",
@@ -88,7 +88,6 @@ def evaluate(splits: dict[str, Split], resamples: int = 1000) -> dict[str, Any]:
         "chosen_model": chosen_model,
         "chosen_baseline": chosen_baseline,
         "test": result,
-        "model_beats_baseline": result["difference"]["roc_auc_ci95"][0] > 0,
     }
 
 
