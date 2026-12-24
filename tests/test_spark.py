@@ -68,7 +68,7 @@ def test_spark_and_duckdb_judge_every_kind_of_bad_row_the_same(spark, lake):
     cases = [changes for changes, _ in rule_cases.pytestmark[0].args[1] if "_corrupt_record" not in changes]
     deliver(lake, "2009-12-s1", [{k: v or "" for k, v in case.items()} for case in cases] + [{}, {}])
     load(spark, lake)
-    report = check(lake)  # compares row ids, arrival times and reasons between the two engines
+    report = check(lake)  # compares every stored value between the two engines
     assert report["quarantined_rows"] == len(cases)
     assert report["silver_rows"] == 2
 
@@ -118,6 +118,28 @@ def test_a_crash_between_two_writes_is_repaired_by_the_next_run(spark, lake, mon
         load(spark, lake)
     assert load(spark, lake) == ["2009-12-s1"]
     assert check(lake)["silver_rows"] == 1
+
+
+def test_a_crash_after_the_merge_but_before_the_batch_log_adds_nothing_twice(spark, lake, monkeypatch):
+    from lakehouse import spark_jobs
+
+    deliver(lake, "2009-12-s1", [{}, {"price": "free"}])
+    write = spark_jobs._replace_batches
+
+    def crash_at_the_log(frame, path, column, batches):
+        if path == str(lake.batch_log):
+            raise RuntimeError("the machine died")
+        write(frame, path, column, batches)
+
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="died"):
+        patch.setattr(spark_jobs, "_replace_batches", crash_at_the_log)
+        load(spark, lake)
+    with duckdb.connect() as db:
+        silver = fingerprint(db, lake.tables.silver)
+        assert silver["rows"] == 1  # the merge was already saved
+        assert load(spark, lake) == ["2009-12-s1"]
+        assert fingerprint(db, lake.tables.silver) == silver
+    assert check(lake)["quarantined_rows"] == 1
 
 
 def test_a_line_that_ends_too_early_is_quarantined_not_dropped(spark, lake):

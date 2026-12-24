@@ -15,18 +15,12 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import StringType, StructField, StructType
 
-from lakehouse.contract import load_contract
+from lakehouse.contract import SILVER_COLUMNS, load_contract
 from lakehouse.lake import Lake
 from lakehouse.landing import Batch, list_batches, select
 from lakehouse.merge import upsert_lines
 
 log = logging.getLogger(__name__)
-
-SILVER_COLUMNS = (
-    "row_id", "invoice AS invoice_no", "is_cancellation", "stock_code", "description",
-    "quantity_int AS quantity", "invoice_ts", "unit_price", "line_amount", "customer_id", "country",
-    "known_at", "batch_id", "source_row",
-)  # fmt: skip
 
 
 def session() -> SparkSession:
@@ -89,9 +83,7 @@ def load_silver(spark: SparkSession, lake: Lake, batches: Sequence[Batch]) -> No
     bronze.where(F.col("_batch_id").isin([b.batch_id for b in batches])).createOrReplaceTempView("arrived")
     judged = spark.sql(contract.judged_sql("arrived", optional)).cache()
 
-    rejected = judged.where("reasons <> ''").select(
-        "batch_id", "source_row", "reasons", *contract.required[1:], "corrupt_record"
-    )
+    rejected = judged.where("reasons <> ''").select(*contract.quarantine_columns)
     _replace_batches(rejected, str(lake.quarantine), "batch_id", batches)
 
     judged.where("row_id IS NOT NULL").createOrReplaceTempView("good")

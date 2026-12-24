@@ -1,7 +1,7 @@
 """Account for every source row, using DuckDB to check what Spark wrote.
 
 The rules are applied again to the bronze table by a second engine. The result must be exactly the rows in
-silver and quarantine, so a row that was lost, doubled or changed on the way is found.
+silver and quarantine, value by value, so a row that was lost, doubled or changed after bronze is found.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 
 import duckdb
 
-from lakehouse.contract import SHA2_MACRO, Contract
+from lakehouse.contract import SHA2_MACRO, SILVER_COLUMNS, Contract
 from lakehouse.landing import Batch
 
 
@@ -37,24 +37,25 @@ def reconcile(
     optional = [column for column in contract.optional if column in present]
     db.execute(SHA2_MACRO)
     judged = contract.judged_sql(tables.bronze, optional)
-    db.execute(
-        f"CREATE OR REPLACE TEMP TABLE expected AS SELECT row_id, known_at, batch_id, source_row, reasons"
-        f" FROM ({judged})"
-    )
+    db.execute(f"CREATE OR REPLACE TEMP TABLE expected AS {judged}")
+    silver = [*SILVER_COLUMNS, *optional]
+    stored = ", ".join(column.split(" AS ")[-1] for column in silver)
+    rejected = ", ".join(contract.quarantine_columns)
     problems = [
         *_batch_problems(db, batches, tables.batch_log),
         *_difference(
             db,
             "silver",
-            "SELECT row_id, min(known_at), arg_min(batch_id, (known_at, batch_id))"
-            " FROM expected WHERE row_id IS NOT NULL GROUP BY row_id",
-            f"SELECT row_id, known_at, batch_id FROM {tables.silver}",
+            # Of a sale that was delivered more than once, the merge keeps the earliest arrival.
+            f"SELECT {', '.join(silver)} FROM expected WHERE row_id IS NOT NULL"
+            " QUALIFY row_number() OVER (PARTITION BY row_id ORDER BY known_at, batch_id) = 1",
+            f"SELECT {stored} FROM {tables.silver}",
         ),
         *_difference(
             db,
             "quarantine",
-            "SELECT batch_id, source_row, reasons FROM expected WHERE reasons <> ''",
-            f"SELECT batch_id, source_row, reasons FROM {tables.quarantine}",
+            f"SELECT {rejected} FROM expected WHERE reasons <> ''",
+            f"SELECT {rejected} FROM {tables.quarantine}",
         ),
     ]
     if problems:

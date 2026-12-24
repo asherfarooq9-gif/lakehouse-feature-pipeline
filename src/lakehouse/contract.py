@@ -22,6 +22,13 @@ SAFE_COLUMN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 # batch are told apart by counting them.
 IDENTITY = ("invoice", "stock_code", "invoice_ts", "quantity_int", "unit_price", "customer_id")
 
+# What silver stores, selected from the query below. Spark writes these; reconcile compares all of them.
+SILVER_COLUMNS = (
+    "row_id", "invoice AS invoice_no", "is_cancellation", "stock_code", "description",
+    "quantity_int AS quantity", "invoice_ts", "unit_price", "line_amount", "customer_id", "country",
+    "known_at", "batch_id", "source_row",
+)  # fmt: skip
+
 
 class ContractError(ValueError):
     """A whole file breaks the contract, so none of it may be loaded."""
@@ -43,6 +50,11 @@ class Contract:
     @property
     def columns(self) -> tuple[str, ...]:
         return self.required + self.optional
+
+    @property
+    def quarantine_columns(self) -> tuple[str, ...]:
+        """What quarantine stores: the text as delivered, with the reasons."""
+        return ("batch_id", "source_row", "reasons", *self.required[1:], "corrupt_record")
 
     def check_header(self, header: Sequence[str]) -> tuple[str, ...]:
         """Refuse a header that breaks the contract. Returns new columns the contract does not know."""

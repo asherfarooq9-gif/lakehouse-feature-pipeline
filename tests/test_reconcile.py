@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from conftest import bronze, raw
-from lakehouse.contract import SHA2_MACRO
+from lakehouse.contract import SHA2_MACRO, SILVER_COLUMNS
 from lakehouse.landing import Batch
 from lakehouse.reconcile import ReconcileError, Tables, fingerprint, reconcile
 
@@ -21,23 +22,25 @@ BATCHES = [batch("2009-12-s1", 3), batch("2009-12-s2", 2)]
 
 @pytest.fixture
 def lake(db, contract):
-    """Two batches: s2 repeats one line of s1, and s1 has one bad line."""
+    """Two batches: s2 repeats one line of s1 with another product name, and s1 has one bad line."""
     db.execute(SHA2_MACRO)
     rows = [
         raw(source_row="2"),
         raw(source_row="3", stock_code="B"),
         raw(source_row="4", price="free"),
-        raw(source_row="2", _batch_id="2009-12-s2"),
+        raw(source_row="2", _batch_id="2009-12-s2", description="NEW NAME"),
         raw(source_row="3", _batch_id="2009-12-s2", stock_code="C"),
     ]
     judged = contract.judged_sql(bronze(db, rows))
     db.execute(f"CREATE TABLE judged AS {judged}")
     db.execute(
-        "CREATE TABLE silver AS SELECT * FROM judged WHERE row_id IS NOT NULL"
+        f"CREATE TABLE silver AS SELECT {', '.join(SILVER_COLUMNS)}, sales_channel"
+        " FROM judged WHERE row_id IS NOT NULL"
         " QUALIFY row_number() OVER (PARTITION BY row_id ORDER BY known_at, batch_id) = 1"
     )
     db.execute(
-        "CREATE TABLE quarantine AS SELECT batch_id, source_row, reasons FROM judged WHERE reasons <> ''"
+        f"CREATE TABLE quarantine AS SELECT {', '.join(contract.quarantine_columns)}"
+        " FROM judged WHERE reasons <> ''"
     )
     db.execute(
         "CREATE TABLE batch_log AS SELECT batch_id, 'sha' AS sha256, count(*) AS source_rows,"
@@ -64,7 +67,9 @@ def test_every_source_row_is_accounted_for(lake, contract):
         ("INSERT INTO silver SELECT * FROM silver LIMIT 1", "silver"),
         ("DELETE FROM silver WHERE stock_code = 'B'", "silver"),
         ("UPDATE silver SET known_at = known_at + INTERVAL 1 DAY", "silver"),
+        ("UPDATE silver SET description = 'NEW NAME' WHERE stock_code = '85048'", "silver"),
         ("DELETE FROM quarantine", "quarantine"),
+        ("UPDATE quarantine SET price = 'cheap'", "quarantine"),
         ("UPDATE quarantine SET reasons = 'other'", "quarantine"),
         ("DELETE FROM bronze WHERE source_row = '3'", "2009-12-s1"),
         ("UPDATE batch_log SET clean_rows = 7", "2009-12-s1"),
@@ -75,6 +80,37 @@ def test_any_lost_doubled_or_changed_row_is_reported(lake, contract, damage, mes
     lake.execute(damage)
     with pytest.raises(ReconcileError, match=message):
         reconcile(lake, contract, BATCHES, TABLES)
+
+
+CHANGES = {
+    "row_id": "'x' || row_id",
+    "invoice_no": "'999999'",
+    "is_cancellation": "NOT is_cancellation",
+    "stock_code": "'OTHER'",
+    "description": "NULL",
+    "quantity": "quantity + 1",
+    "invoice_ts": "invoice_ts + INTERVAL 1 SECOND",
+    "unit_price": "unit_price + 0.0001",
+    "line_amount": "line_amount + 0.0001",
+    "customer_id": "NULL",
+    "country": "'France'",
+    "known_at": "known_at + INTERVAL 1 SECOND",
+    "batch_id": "'2009-12-s2'",
+    "source_row": "'99'",
+    "sales_channel": "'web'",
+}
+
+
+def test_a_changed_value_in_any_silver_column_is_reported(lake, contract):
+    columns = [row[0] for row in lake.execute("DESCRIBE silver").fetchall()]
+    assert columns == list(CHANGES)
+    for column, value in CHANGES.items():
+        lake.execute(
+            f"CREATE OR REPLACE TABLE damaged AS SELECT * REPLACE"
+            f" (CASE WHEN stock_code = 'B' THEN {value} ELSE {column} END AS {column}) FROM silver"
+        )
+        with pytest.raises(ReconcileError, match="silver: 1 expected rows are missing and 1 rows"):
+            reconcile(lake, contract, BATCHES, replace(TABLES, silver="damaged"))
 
 
 def test_a_loaded_batch_that_was_never_delivered_is_reported(lake, contract):
