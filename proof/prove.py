@@ -34,6 +34,7 @@ from leakage import broken_project, leaks
 
 DAG = "lakehouse"
 RUN_TIMEOUT_SECONDS = 900
+POLL_SECONDS = 15  # each poll starts the Airflow CLI, which takes CPU time away from Spark
 BEFORE_LATE_ARRIVAL = "cutoff < TIMESTAMP '2011-05-10 00:00:00'"
 GOLD_TABLES = ("customer_features", "customer_labels", "training_set")
 
@@ -63,7 +64,7 @@ class Proof:
                 break
             if seconds > RUN_TIMEOUT_SECONDS:
                 raise ProofFailedError(f"DAG run {run_id} is still {state} after {seconds} seconds")
-            time.sleep(3)
+            time.sleep(POLL_SECONDS)
         tasks = _task_states(run_id)
         self.runs.append({"run": name, "conf": conf, "state": state, "seconds": seconds, "tasks": tasks})
         if state != "success":
@@ -196,7 +197,8 @@ def _check_leakage(proof: Proof, broken: Path | None) -> None:
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         changed = leaks(lake.dbt_project, silver, lake.gold, work)
-        proof.check("removing the future changes no feature", not changed, changed_rows=changed)
+        compared = proof.query("SELECT count(*) FROM gold.customer_features")[0][0]
+        proof.check("removing the future changes no feature", not changed, changed=changed, compared=compared)
         for guard in sorted(broken.glob("*_guard")) if broken else []:
             project = broken_project(lake.dbt_project, guard, work / guard.name)
             gold = work / f"{guard.name}.duckdb"
